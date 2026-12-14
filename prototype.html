@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Paragloss · 交互原型</title>
+<style>
+:root{--bg:#fff;--fg:#0f1419;--sub:#536471;--line:#eff3f4;--card:#fff}
+body.dark{--bg:#000;--fg:#e7e9ea;--sub:#71767b;--line:#2f3336;--card:#000}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.app{display:flex;justify-content:center;gap:32px;padding:24px;align-items:flex-start}
+.timeline{width:600px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.head{padding:14px 16px;font-weight:700;font-size:18px;border-bottom:1px solid var(--line)}
+.post{display:flex;gap:12px;padding:16px;border-bottom:1px solid var(--line)}
+.post:last-child{border-bottom:none}
+.avatar{width:40px;height:40px;border-radius:50%;background:#1d9bf0;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.body{flex:1;min-width:0}
+.meta{font-size:14px;margin-bottom:4px}
+.name{font-weight:700}
+.handle,.time{color:var(--sub)}
+.badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:rgba(29,155,240,.15);color:#1d9bf0;font-size:12px}
+.tweet{white-space:pre-wrap;font-size:15px;line-height:1.35;word-break:break-word}
+.tweet a{color:#1d9bf0;text-decoration:none}
+.tweet img{width:20px;height:20px;vertical-align:-4px}
+.hl{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:1}
+.hl-rect{position:absolute;background:rgba(29,155,240,.14);border-radius:4px}
+.panel{width:300px;position:sticky;top:24px;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:13px;line-height:1.6}
+.panel h2{margin:0 0 12px;font-size:14px}
+.row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line)}
+.row b{font-weight:600}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;width:0;background:#1d9bf0}
+.sec{margin-top:16px;font-weight:600}
+label{display:block;padding:2px 0;cursor:pointer}
+.ok{color:#00ba7c}
+.bad{color:#f4212e}
+.tip{color:var(--sub);margin:6px 0 0;padding-left:18px}
+.tip li{margin:2px 0}
+.note{margin-top:14px;padding:8px 10px;border-radius:8px;background:rgba(29,155,240,.1);font-size:12px}
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="timeline">
+    <div class="head">X · 交互原型（PRD v1.0）</div>
+    <div id="feed"></div>
+  </main>
+
+  <aside class="panel">
+    <h2>调试面板</h2>
+    <div class="row"><span>当前段落</span><b id="hCur">—</b></div>
+    <div class="row"><span>计时器</span><b id="hTimer">空闲</b></div>
+    <div class="bar"><i id="hBar"></i></div>
+    <div class="row"><span>已发请求</span><b id="hSent">0</b></div>
+    <div class="row"><span>缓存命中</span><b id="hHit">0</b></div>
+    <div class="row"><span>作废响应</span><b id="hDrop">0</b></div>
+    <div class="row"><span>段落识别</span><b id="hSeg">—</b></div>
+
+    <div class="sec">模拟接口状态</div>
+    <label><input type="radio" name="mode" value="ok" checked> 正常</label>
+    <label><input type="radio" name="mode" value="nokey"> 未配置 API key</label>
+    <label><input type="radio" name="mode" value="fail"> 请求失败</label>
+
+    <div class="sec">X 主题</div>
+    <label><input type="radio" name="theme" value="light" checked> 浅色</label>
+    <label><input type="radio" name="theme" value="dark"> 深色</label>
+
+    <div class="sec">怎么验</div>
+    <ul class="tip">
+      <li>停在某段上不动 → 高亮立刻出现，1 秒后浮层</li>
+      <li>在同段内来回移动 → 浮层不闪、不动、不重新请求</li>
+      <li>移到下一段 → 浮层立刻消失，重新计时</li>
+      <li>停在空行 / 头像 → 无反应</li>
+      <li>回到翻译过的段 → 立刻出译文</li>
+      <li>第 4 条长帖 → 浮层自动加宽到 520px</li>
+      <li>把窗口压矮再悬停长帖 → 底部出现「已截断」提示</li>
+    </ul>
+
+    <div class="note">这是原型，不是插件。译文为预置文本，接口用 600ms 延迟模拟。</div>
+  </aside>
+</div>
+
+<script>
+const HOVER_MS = 1000;
+const API_MS = 600;
+
+const POSTS = [
+  {
+    id: 'p1', name: 'Zara Zhang', handle: '@zarazhangrui', time: '2h', expect: 4,
+    text: `I created a Claude Skill that make beautiful slides on the web. The world hasn't woken up to the fact that code can create much better slides than most PPT tools.
+
+- Claude interviews you first about aesthetics, then generate a few directions to "show not tell", and you can pick your favorite
+- Cool transitions and animations
+- Interactive hover states and cursor effects
+- Auto-fits on any screen
+- Supports converting existing PPTX files to web-based slides; preserves original images and brand assets
+
+I asked Claude to make a slide show about this skill to showcase what it can do.
+
+Link to skill below`,
+    tr: [
+      '我做了一个 Claude Skill，能在网页上生成漂亮的幻灯片。很多人还没意识到，代码做出来的幻灯片比大多数 PPT 工具强得多。',
+      '- Claude 会先跟你聊审美偏好，再生成几个「show not tell」的方向让你挑\n- 炫酷的转场和动画\n- 可交互的悬停状态和光标效果\n- 任何屏幕都能自适应\n- 支持把现有 PPTX 转成网页幻灯片，保留原图和品牌素材',
+      '我让 Claude 用这个技能做了一份幻灯片，演示它到底能做什么。',
+      '技能链接在下面。'
+    ]
+  },
+  {
+    id: 'p2', name: 'Model Lab', handle: '@modellab', time: '5h', expect: 4,
+    html: `<span>We just shipped the fastest model yet {{emoji:🚀}} 50% lower latency, same accuracy.</span>
+
+<span>Read the full benchmark → <a href="#" onclick="return false">https://t.co/abc123</a></span>
+
+<span>Huge thanks to <a href="#" onclick="return false">@research_team</a> and everyone who tested the early build {{emoji:🙌}}</span>
+
+<span><a href="#" onclick="return false">#AI</a> <a href="#" onclick="return false">#LLM</a> <a href="#" onclick="return false">#benchmark</a></span>`,
+    tr: [
+      '我们刚刚发布了目前最快的模型 🚀 延迟降低 50%，准确率不变。',
+      '完整基准测试看这里 → https://t.co/abc123',
+      '特别感谢 @research_team 和所有参与早期版本测试的朋友 🙌',
+      '#AI #LLM #benchmark'
+    ]
+  },
+  {
+    id: 'p3', name: 'Ada K.', handle: '@adak', time: '9h', expect: 1,
+    text: `Most teams don't have a data problem. They have a "nobody agrees on what the number means" problem. Dashboards don't fix that.`,
+    tr: ['大多数团队不是缺数据，而是「没人对数字的含义达成共识」。看板解决不了这个问题。']
+  },
+  {
+    id: 'p4', name: 'Retail Ops', handle: '@retailops', time: '1d', expect: 2, badge: 'Premium 长帖',
+    text: `A long-form note on why most retail dashboards fail in the first 90 days.
+
+Most retail chains buy a dashboard, connect the POS, and expect the store managers to start making better decisions. Six months later the dashboard is still open on a few screens, and the weekly meeting still argues about whose number is right. The failure is almost never the data. It is that nobody agreed, before the dashboard was built, on what each metric means, who owns it, and what action a drop in that number should trigger. A conversion rate without a definition of footfall is decoration. A same-store growth number without a store-set rule is a debate waiting to happen. What actually works is boring: freeze the field definitions, write down the calculation for every metric, and attach one owner and one next action to each. Only then does a dashboard start paying for itself, because the conversation moves from "is this number right" to "what do we do about it". Everything else is a prettier spreadsheet. We tried the opposite order once, with a 40-store chain: dashboard first, definitions later. The rollout took eleven months instead of six weeks, and two of the regional managers never adopted it because their numbers never matched the ones they already tracked in Excel. The third time we started with a one-page metric dictionary, and the same chain went live in five weeks with full weekly usage. The tool was identical in all three cases. The order was not. One more rule we learned the hard way: if a metric cannot be explained to a store manager in one sentence, it does not belong on the main screen. Every extra chart dilutes the two or three numbers that actually drive the week. We now cap the main view at five metrics, and anything else lives one click deeper, where only the analyst goes.`,
+    tr: [
+      '一篇长文，讲为什么大多数零售看板撑不过前 90 天。',
+      '多数连锁零售企业买了看板、接上 POS，就指望店长开始做更好的决策。半年过去，看板还挂在少数几块屏幕上，周会照样在吵谁的数字才对。问题几乎从来不在数据，而在于看板搭建之前，没有人先对齐每个指标的含义、归谁负责、以及这个数掉了该触发什么动作。没有客流口径的转化率只是装饰。没有门店口径规则的同店增长，迟早变成一场争论。真正有效的做法很无聊：冻结字段定义，把每个指标的计算方式写下来，每个指标挂一个负责人和一个下一步动作。只有这样看板才开始回本，因为会议议题从「这个数对不对」变成了「我们该做什么」。剩下的都只是一张更好看的表格。我们试过相反的顺序，在一家 40 店的连锁：先上看板，后补定义。上线花了 11 个月而不是 6 周，其中两位区域经理始终没接受，因为数字跟他们自己在 Excel 里跟的对不上。第三次我们从一页纸的指标字典开始，同一家连锁 5 周上线，周使用率 100%。三次用的工具完全一样，区别只在顺序。还有一条我们踩坑学到的规则：如果一个指标没法用一句话跟店长讲清楚，它就不该出现在主屏上。每多一张图，都会稀释掉真正驱动这一周的那两三个数字。现在我们把主视图限制在 5 个指标，其余全部收进下一层，只有分析师会点进去。'
+    ]
+  }
+];
+
+const TRANSLATIONS = {};
+const SEG_REPORT = [];
+const cache = new Map();
+let cur = null, timer = null, reqSeq = 0;
+let anchor = { x: 0, y: 0 };
+let tip = null, tipBody = null, tipHint = null, hl = null;
+const stats = { sent: 0, hit: 0, dropped: 0 };
+
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const emojiImg = e => `<img alt="${e}" src="data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><text y='16' font-size='16'>${e}</text></svg>`)}">`;
+
+document.getElementById('feed').innerHTML = POSTS.map(p => `
+  <article class="post">
+    <div class="avatar">${p.name[0]}</div>
+    <div class="body">
+      <div class="meta"><span class="name">${p.name}</span>
+        <span class="handle">${p.handle}</span> <span class="time">· ${p.time}</span>
+        ${p.badge ? `<span class="badge">${p.badge}</span>` : ''}</div>
+      <div class="tweet" data-testid="tweetText" data-post="${p.id}">${p.html ? p.html.replace(/\{\{emoji:([^}]+)\}\}/g, (m, e) => emojiImg(e)) : esc(p.text)}</div>
+    </div>
+  </article>`).join('');
+
+/* ---------- 段落切分：与 PRD 3.1 一致 ---------- */
+function collect(el) {
+  const parts = [];
+  let text = '';
+  (function walk(node) {
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) {
+        parts.push({ node: n, start: text.length, end: text.length + n.nodeValue.length });
+        text += n.nodeValue;
+      } else if (n.nodeName === 'BR') {
+        parts.push({ el: n, start: text.length, end: text.length + 1 });
+        text += '\n';
+      } else if (n.nodeName === 'IMG') {
+        const alt = n.getAttribute('alt') || '';
+        parts.push({ el: n, start: text.length, end: text.length + alt.length });
+        text += alt;
+      } else {
+        walk(n);
+      }
+    }
+  })(el);
+  return { text, parts };
+}
+
+function splitParas(text) {
+  const out = [];
+  let last = 0, m;
+  const re = /\n\s*\n/g;
+  while ((m = re.exec(text))) { out.push([last, m.index]); last = re.lastIndex; }
+  out.push([last, text.length]);
+  return out.map(([s, e]) => {
+    while (s < e && /\s/.test(text[s])) s++;
+    while (e > s && /\s/.test(text[e - 1])) e--;
+    return { start: s, end: e };
+  }).filter(p => p.end > p.start);
+}
+
+function boundary(parts, offset, isEnd) {
+  for (const p of parts) {
+    if (offset < p.start || offset > p.end) continue;
+    if (p.node) return { node: p.node, offset: offset - p.start };
+    return { el: p.el, after: isEnd };
+  }
+  return null;
+}
+
+function measure(tweetEl) {
+  const { text, parts } = collect(tweetEl);
+  return splitParas(text).map((p, i) => {
+    const s = boundary(parts, p.start, false), e = boundary(parts, p.end, true);
+    if (!s || !e) return null;
+    const r = document.createRange();
+    s.node ? r.setStart(s.node, s.offset) : r.setStartBefore(s.el);
+    e.node ? r.setEnd(e.node, e.offset) : r.setEndAfter(e.el);
+    const rects = Array.from(r.getClientRects()).filter(x => x.width > 0 && x.height > 0);
+    if (!rects.length) return null;
+    return {
+      i, text: text.slice(p.start, p.end), rects,
+      top: Math.min(...rects.map(x => x.top)),
+      bottom: Math.max(...rects.map(x => x.bottom))
+    };
+  }).filter(Boolean);
+}
+
+/* ---------- 命中：PRD 3.2，只比 Y ---------- */
+function hit(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const tweet = el && el.closest('[data-testid="tweetText"]');
+  if (!tweet) return null;
+  const box = tweet.getBoundingClientRect();
+  if (x < box.left || x > box.right) return null;
+  for (const p of measure(tweet)) {
+    if (y >= p.top && y <= p.bottom) return { tweet, para: p };
+  }
+  return null;
+}
+
+/* ---------- 高亮：叠加层，不改推文 DOM ---------- */
+function drawHighlight(para) {
+  clearHighlight();
+  hl = document.createElement('div');
+  hl.className = 'hl';
+  para.rects.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'hl-rect';
+    d.style.left = (r.left + scrollX) + 'px';
+    d.style.top = (r.top + scrollY) + 'px';
+    d.style.width = r.width + 'px';
+    d.style.height = r.height + 'px';
+    hl.appendChild(d);
+  });
+  document.body.appendChild(hl);
+}
+function clearHighlight() { if (hl) { hl.remove(); hl = null; } }
+
+/* ---------- 浮层：PRD 3.5，样式全部内联 ---------- */
+const TIP_BASE = 'position:fixed;z-index:2147483647;pointer-events:none;' +
+  'background:#0f1419;color:#e7e9ea;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 16px;' +
+  'box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:15px;line-height:1.6;' +
+  'font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;';
+const BODY_BASE = 'max-height:calc(100vh - 72px);overflow:hidden;white-space:pre-wrap;';
+const HINT_BASE = 'margin-top:8px;font-size:12px;color:rgba(231,233,234,.55);display:none;';
+
+function showTip(content, dim) {
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.style.cssText = TIP_BASE;
+    tipBody = document.createElement('div');
+    tipBody.style.cssText = BODY_BASE;
+    tipHint = document.createElement('div');
+    tipHint.style.cssText = HINT_BASE;
+    tipHint.textContent = '内容较长，已截断';
+    tip.appendChild(tipBody);
+    tip.appendChild(tipHint);
+    document.body.appendChild(tip);
+  }
+  tip.style.display = 'block';
+  tipBody.style.color = dim ? 'rgba(231,233,234,.6)' : '#e7e9ea';
+  tipBody.style.maxWidth = content.length > 150 ? '520px' : '340px';
+  tipBody.textContent = content;
+  tipHint.style.display = tipBody.scrollHeight > tipBody.clientHeight + 1 ? 'block' : 'none';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = anchor.x + 16, y = anchor.y + 20;
+  if (x + w > innerWidth - 8) x = anchor.x - 16 - w;
+  if (y + h > innerHeight - 8) y = anchor.y - 20 - h;
+  tip.style.left = Math.max(8, x) + 'px';
+  tip.style.top = Math.max(8, y) + 'px';
+}
+function hideTip() { if (tip) tip.style.display = 'none'; }
+
+/* ---------- 状态机：PRD 3.3 ---------- */
+function leave() {
+  clearTimeout(timer); timer = null;
+  reqSeq++;
+  clearHighlight();
+  hideTip();
+  bar(0);
+}
+
+function bar(on) {
+  const b = document.getElementById('hBar');
+  b.style.transition = 'none';
+  b.style.width = '0%';
+  if (!on) return;
+  void b.offsetWidth;
+  b.style.transition = `width ${HOVER_MS}ms linear`;
+  b.style.width = '100%';
+}
+
+function request(text) {
+  const id = ++reqSeq;
+  stats.sent++;
+  showTip('翻译中…', true);
+  render();
+  fakeApi(text).then(res => {
+    if (id !== reqSeq) { stats.dropped++; render(); return; }
+    cache.set(text, res);
+    showTip(res, false);
+    render();
+  }).catch(err => {
+    if (id !== reqSeq) { stats.dropped++; render(); return; }
+    showTip(err.message, false);
+    render();
+  });
+}
+
+function fakeApi(text) {
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  return new Promise((res, rej) => setTimeout(() => {
+    if (mode === 'nokey') return rej(new Error('未配置 API key，去扩展选项里填'));
+    if (mode === 'fail') return rej(new Error('翻译失败：API 返回 401（key 无效）'));
+    res(TRANSLATIONS[text] || '（原型未内置此段译文）');
+  }, API_MS));
+}
+
+document.addEventListener('mousemove', e => {
+  const h = hit(e.clientX, e.clientY);
+  const key = h ? h.tweet.dataset.post + '#' + h.para.i : null;
+  if (key === cur) return;
+  leave();
+  cur = key;
+  if (!h) { render(); return; }
+  anchor = { x: e.clientX, y: e.clientY };
+  drawHighlight(h.para);
+  const cached = cache.get(h.para.text);
+  if (cached) { stats.hit++; showTip(cached, false); render(); return; }
+  bar(1);
+  timer = setTimeout(() => { timer = null; request(h.para.text); }, HOVER_MS);
+  render();
+});
+
+addEventListener('scroll', () => { if (cur) { leave(); cur = null; render(); } });
+document.addEventListener('mouseleave', () => { if (cur) { leave(); cur = null; render(); } });
+
+document.querySelectorAll('input[name=theme]').forEach(r =>
+  r.addEventListener('change', () => document.body.classList.toggle('dark', r.value === 'dark' && r.checked)));
+
+function render() {
+  document.getElementById('hCur').textContent = cur || '—';
+  document.getElementById('hTimer').textContent = timer ? '计时中 1.0s' : (cur ? '已触发' : '空闲');
+  document.getElementById('hSent').textContent = stats.sent;
+  document.getElementById('hHit').textContent = stats.hit;
+  document.getElementById('hDrop').textContent = stats.dropped;
+}
+
+/* ---------- 初始化：绑定译文 + 校验段落识别（T2） ---------- */
+document.querySelectorAll('[data-testid="tweetText"]').forEach(t => {
+  const post = POSTS.find(x => x.id === t.dataset.post);
+  const paras = measure(t);
+  paras.forEach((p, i) => { if (post.tr[i]) TRANSLATIONS[p.text] = post.tr[i]; });
+  SEG_REPORT.push({ name: post.name, n: paras.length, expect: post.expect });
+});
+document.getElementById('hSeg').innerHTML = SEG_REPORT.map(s =>
+  `<span class="${s.n === s.expect ? 'ok' : 'bad'}">${s.name} ${s.n}段${s.n === s.expect ? '✓' : '✗应为' + s.expect}</span>`
+).join('<br>');
+render();
+</script>
+</body>
+</html>

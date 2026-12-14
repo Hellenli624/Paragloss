@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Paragloss · 选项</title>
+<style>
+  body { max-width: 480px; margin: 48px auto; padding: 0 16px; font: 14px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #0f1419; }
+  h1 { font-size: 18px; margin: 0 0 24px; }
+  label { display: block; margin-bottom: 6px; font-weight: 600; }
+  input { width: 100%; padding: 8px 10px; border: 1px solid #cfd9de; border-radius: 8px; font-size: 14px; }
+  button { margin-top: 12px; padding: 8px 20px; border: none; border-radius: 999px; background: #0f1419; color: #fff; font-size: 14px; cursor: pointer; }
+  #status { margin-top: 12px; color: #00ba7c; min-height: 20px; }
+  .hint { margin-top: 24px; color: #536471; font-size: 13px; }
+  a { color: #1d9bf0; }
+</style>
+</head>
+<body>
+  <h1>Paragloss</h1>
+  <label for="key">DeepSeek API Key</label>
+  <input id="key" type="password" placeholder="sk-..." autocomplete="off">
+  <button id="save">保存</button>
+  <p id="status"></p>
+  <p class="hint">
+    Key 只保存在你这台电脑的浏览器里，不会上传到任何第三方。<br>
+    没有 key？到 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">platform.deepseek.com</a> 申请。<br>
+    保存后刷新 x.com 页面即可生效。
+  </p>
+  <script src="options.js"></script>
+</body>
+</html>
