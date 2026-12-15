@@ -4,7 +4,7 @@
 
 **[在线体验](https://hellenli624.github.io/paragloss/prototype.html)** — 不用装插件、不用填 key，直接在浏览器里试交互。
 
-[演示视频 demo.mp4](demo.mp4)
+https://github.com/user-attachments/assets/ae0faf0b-4294-4b86-b204-cba444d401f9
 
 ## 为什么做这个
 
