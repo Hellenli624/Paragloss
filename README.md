@@ -2,9 +2,9 @@
 
 鼠标停在 X 推文的某一段上 1 秒，浮层给出中文译文。不点按钮、不跳页面、不打断阅读。
 
-**[在线体验](https://hellenli624.github.io/paragloss/prototype.html)** — 不用装插件、不用填 key，直接在浏览器里试交互。
+**[在线体验](https://hellenli624.github.io/Paragloss/prototype.html)** — 不用装插件、不用填 key，直接在浏览器里试交互。
 
-https://github.com/user-attachments/assets/ae0faf0b-4294-4b86-b204-cba444d401f9
+[演示视频 demo.mp4](demo.mp4)
 
 ## 为什么做这个
 
