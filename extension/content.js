@@ -3,6 +3,7 @@
 
   const HOVER_MS = 1000;
   const TWEET_SEL = '[data-testid="tweetText"]';
+  const CJK_RE = /[\u4e00-\u9fff]/;
 
   const cache = new Map();
   let curTweet = null;
@@ -216,6 +217,9 @@
     curTweet = tweet;
     curIdx = idx;
     if (!h) return;
+
+    /* 中文段落：含任一汉字即跳过，不高亮、不计时、不发请求 */
+    if (CJK_RE.test(h.para.text)) return;
 
     anchor = { x: e.clientX, y: e.clientY };
     drawHighlight(h.para);

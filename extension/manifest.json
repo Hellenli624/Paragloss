@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Paragloss",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "鼠标停在 X 推文的某一段上 1 秒，浮层显示中文译文。",
   "permissions": ["storage"],
   "host_permissions": ["https://api.deepseek.com/*"],

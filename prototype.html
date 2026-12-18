@@ -54,6 +54,7 @@ label{display:block;padding:2px 0;cursor:pointer}
     <div class="row"><span>已发请求</span><b id="hSent">0</b></div>
     <div class="row"><span>缓存命中</span><b id="hHit">0</b></div>
     <div class="row"><span>作废响应</span><b id="hDrop">0</b></div>
+    <div class="row"><span>中文跳过</span><b id="hSkip">0</b></div>
     <div class="row"><span>段落识别</span><b id="hSeg">—</b></div>
 
     <div class="sec">模拟接口状态</div>
@@ -74,15 +75,17 @@ label{display:block;padding:2px 0;cursor:pointer}
       <li>回到翻译过的段 → 立刻出译文</li>
       <li>第 4 条长帖 → 浮层自动加宽到 520px</li>
       <li>把窗口压矮再悬停长帖 → 底部出现「已截断」提示</li>
+      <li>第 5 条：中文段 / 中英混排段 → 无高亮、无浮层、请求数不变；第 3 段纯英文照常翻译</li>
     </ul>
 
-    <div class="note">这是原型，不是插件。译文为预置文本，接口用 600ms 延迟模拟。</div>
+    <div class="note">中文判定：段落里出现任一中文汉字就跳过（含中英混排）。这是原型，不是插件。译文为预置文本，接口用 600ms 延迟模拟。</div>
   </aside>
 </div>
 
 <script>
 const HOVER_MS = 1000;
 const API_MS = 600;
+const CJK_RE = /[\u4e00-\u9fff]/;
 
 const POSTS = [
   {
@@ -135,6 +138,15 @@ Most retail chains buy a dashboard, connect the POS, and expect the store manage
       '一篇长文，讲为什么大多数零售看板撑不过前 90 天。',
       '多数连锁零售企业买了看板、接上 POS，就指望店长开始做更好的决策。半年过去，看板还挂在少数几块屏幕上，周会照样在吵谁的数字才对。问题几乎从来不在数据，而在于看板搭建之前，没有人先对齐每个指标的含义、归谁负责、以及这个数掉了该触发什么动作。没有客流口径的转化率只是装饰。没有门店口径规则的同店增长，迟早变成一场争论。真正有效的做法很无聊：冻结字段定义，把每个指标的计算方式写下来，每个指标挂一个负责人和一个下一步动作。只有这样看板才开始回本，因为会议议题从「这个数对不对」变成了「我们该做什么」。剩下的都只是一张更好看的表格。我们试过相反的顺序，在一家 40 店的连锁：先上看板，后补定义。上线花了 11 个月而不是 6 周，其中两位区域经理始终没接受，因为数字跟他们自己在 Excel 里跟的对不上。第三次我们从一页纸的指标字典开始，同一家连锁 5 周上线，周使用率 100%。三次用的工具完全一样，区别只在顺序。还有一条我们踩坑学到的规则：如果一个指标没法用一句话跟店长讲清楚，它就不该出现在主屏上。每多一张图，都会稀释掉真正驱动这一周的那两三个数字。现在我们把主视图限制在 5 个指标，其余全部收进下一层，只有分析师会点进去。'
     ]
+  },
+  {
+    id: 'p5', name: '中文测试', handle: '@zh_test', time: '刚刚', badge: '中文不翻译', expect: 3,
+    text: `这是一段纯中文的推文，用来验证悬停时不会触发翻译。鼠标停在上面不高亮、不弹浮层，请求数也不增加。
+
+这段 mixed English and 中文 的内容同样会被跳过——只要段落里出现中文汉字就不翻译。
+
+This paragraph is pure English. Hover it and the translation should still appear after one second.`,
+    tr: [null, null, '这一段是纯英文。悬停一秒后应该照常出现译文。']
   }
 ];
 
@@ -144,7 +156,7 @@ const cache = new Map();
 let cur = null, timer = null, reqSeq = 0;
 let anchor = { x: 0, y: 0 };
 let tip = null, tipBody = null, tipHint = null, hl = null;
-const stats = { sent: 0, hit: 0, dropped: 0 };
+const stats = { sent: 0, hit: 0, dropped: 0, skipped: 0 };
 
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const emojiImg = e => `<img alt="${e}" src="data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><text y='16' font-size='16'>${e}</text></svg>`)}">`;
@@ -342,6 +354,14 @@ document.addEventListener('mousemove', e => {
   leave();
   cur = key;
   if (!h) { render(); return; }
+
+  /* 中文段落：含任一汉字即跳过，不高亮、不计时、不发请求 */
+  if (CJK_RE.test(h.para.text)) {
+    stats.skipped++;
+    render();
+    return;
+  }
+
   anchor = { x: e.clientX, y: e.clientY };
   drawHighlight(h.para);
   const cached = cache.get(h.para.text);
@@ -363,6 +383,7 @@ function render() {
   document.getElementById('hSent').textContent = stats.sent;
   document.getElementById('hHit').textContent = stats.hit;
   document.getElementById('hDrop').textContent = stats.dropped;
+  document.getElementById('hSkip').textContent = stats.skipped;
 }
 
 /* ---------- 初始化：绑定译文 + 校验段落识别（T2） ---------- */
