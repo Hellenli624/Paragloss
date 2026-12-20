@@ -2,7 +2,7 @@
   'use strict';
 
   const HOVER_MS = 1000;
-  const TWEET_SEL = '[data-testid="tweetText"]';
+  const TWEET_SEL = 'article';
   const CJK_RE = /[\u4e00-\u9fff]/;
 
   const cache = new Map();
@@ -91,15 +91,54 @@
     }).filter(Boolean);
   }
 
+  /* ---------- 正文定位：X 已移除 data-testid，改用 article + 最长文本叶子 ---------- */
+
+  function findBody(article) {
+    const leaves = [];
+    (function walk(n) {
+      for (const c of n.childNodes) {
+        if (c.nodeType !== 1) continue;
+        if (c.tagName === 'ARTICLE' || c.tagName === 'BUTTON') continue;
+        if (c.childElementCount === 0) {
+          const t = c.textContent || '';
+          if (t.trim().length >= 2) leaves.push({ el: c, text: t });
+        } else {
+          walk(c);
+        }
+      }
+    })(article);
+
+    const cand = leaves.filter(x => {
+      if (x.el.closest('button,[role="button"]')) return false;
+      if (/^[\d:.·\/%+\s]+$/.test(x.text.trim())) return false;
+      return true;
+    });
+    let best = null;
+    for (const x of cand) {
+      if (!best || x.text.length > best.text.length) best = x;
+    }
+    if (!best) return null;
+
+    /* 正文被链接拆成多个短节点时，退回父容器合并 */
+    if (best.text.trim().length < 25 && best.el.parentElement) {
+      const p = best.el.parentElement;
+      if ((p.textContent || '').trim().length > best.text.trim().length &&
+          !p.closest('button,[role="button"]')) return p;
+    }
+    return best.el;
+  }
+
   /* ---------- 命中（PRD 3.2，只比 Y，限制在正文框横向范围内） ---------- */
 
   function hit(x, y) {
     const el = document.elementFromPoint(x, y);
     const tweet = el && el.closest ? el.closest(TWEET_SEL) : null;
     if (!tweet) return null;
-    const box = tweet.getBoundingClientRect();
+    const body = findBody(tweet);
+    if (!body) return null;
+    const box = body.getBoundingClientRect();
     if (x < box.left || x > box.right) return null;
-    for (const p of measure(tweet)) {
+    for (const p of measure(body)) {
       if (y >= p.top && y <= p.bottom) return { tweet, para: p };
     }
     return null;
